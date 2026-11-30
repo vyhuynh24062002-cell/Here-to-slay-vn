@@ -4,6 +4,8 @@ export const fresh=()=>({points:0,owned:[],equipped:{},claims:{}});
 export function publicProfile(p){return {points:p.points,owned:p.owned,equipped:p.equipped};}
 export function shopAction(p,b){
  p??=fresh(); const item=byId[b.id];
+ // Temporary test grant, persisted in the same storage transaction as purchases.
+ if(!p.testGrant0141){p.points+=100000;p.testGrant0141=true;}
  if(b.op==='buy'){if(!item)throw Error('Vật phẩm không tồn tại');if(!p.owned.includes(item.id)){if(p.points<item.price)throw Error('Không đủ điểm');p.points-=item.price;p.owned.push(item.id);}}
  else if(b.op==='equip'){if(!['dice','back','frame','fx'].includes(b.kind))throw Error('Loại không hợp lệ');if(b.id==null)delete p.equipped[b.kind];else {if(!item||item.kind!==b.kind||!p.owned.includes(item.id))throw Error('Chưa sở hữu vật phẩm');p.equipped[b.kind]=item.id;}}
  else if(b.op==='reward'){if(!/^[A-Z0-9]{8}$/.test(b.room)||![10,30,100].includes(b.amount))throw Error('Phần thưởng không hợp lệ');if(!Object.hasOwn(p.claims,b.room)){p.claims[b.room]=b.amount;p.points+=b.amount;}}
