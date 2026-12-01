@@ -2,7 +2,7 @@ export const catalog=[{"id": "dice1", "kind": "dice", "name": "Bạc Ánh Trăng
 export const byId=Object.fromEntries(catalog.map(x=>[x.id,x]));
 export const fresh=()=>({points:0,owned:[],equipped:{},claims:{}});
 export const emptyStats=()=>({aiWins:0,aiLosses:0,pvpWins:0,pvpLosses:0,earned:0,streak:0,bestStreak:0});
-export function publicProfile(p){const stats={...emptyStats(),...p.stats};const wins=stats.aiWins+stats.pvpWins,played=wins+stats.aiLosses+stats.pvpLosses;return {points:p.points,owned:p.owned,equipped:p.equipped,stats,achievements:[['first','Trận đầu tiên',played>=1],['win','Chiến thắng đầu tiên',wins>=1],['ten','Mười trận',played>=10],['streak','Chuỗi 3 chiến thắng',stats.bestStreak>=3],['pvp','Chiến thắng bạn bè',stats.pvpWins>=1],['collector','Nhà sưu tập',p.owned.length>=50],['master','Đầy đủ bộ sưu tập',p.owned.length>=catalog.length]].map(([id,name,unlocked])=>({id,name,unlocked}))};}
+export function publicProfile(p){const stats={...emptyStats(),...p.stats};const wins=stats.aiWins+stats.pvpWins,played=wins+stats.aiLosses+stats.pvpLosses;return {points:p.points,owned:p.owned,equipped:p.equipped,account:p.account?{name:p.account.name,createdAt:p.account.createdAt}:null,stats,achievements:[['first','Trận đầu tiên',played>=1],['win','Chiến thắng đầu tiên',wins>=1],['ten','Mười trận',played>=10],['streak','Chuỗi 3 chiến thắng',stats.bestStreak>=3],['pvp','Chiến thắng bạn bè',stats.pvpWins>=1],['collector','Nhà sưu tập',p.owned.length>=50],['master','Đầy đủ bộ sưu tập',p.owned.length>=catalog.length]].map(([id,name,unlocked])=>({id,name,unlocked}))};}
 export function shopAction(p,b){
  p??=fresh(); const item=byId[b.id];
  // Temporary test grant, persisted in the same storage transaction as purchases.
