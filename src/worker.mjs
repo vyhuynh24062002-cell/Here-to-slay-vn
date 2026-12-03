@@ -70,8 +70,11 @@ export class Room {
  }
  const s=await tx.get('room');
  if(b.internal==='inviteCheck'){if(s?.phase!=='lobby'||s.players.length>=6||!s.players.some(p=>!p.bot&&p.token===b.roomToken&&p.profileKey===b.profileKey))throw Error('Cần ở trong sảnh phòng còn chỗ trống');return ok({allowed:true});}
- if(b.internal==='claim'){const i=s?.players.findIndex(p=>!p.bot&&p.token===b.roomToken&&p.profileKey===b.profileKey);if(i==null||i<0||s.phase!=='done'||!Number.isInteger(s.winner))throw Error('Chưa có trận hoàn thành hợp lệ');const versus=s.players.some((p,j)=>j!==i&&!p.bot);return ok({versus,won:s.winner===i,amount:versus?(s.winner===i?100:30):(s.winner===i?30:10)});}
- const r=handle(s,b);if(b.op!=='state')await tx.put('room',r.s);return ok(r.out);
+ if(b.internal==='claim'){
+ const match=b.match??s?.match??1;if(!Number.isSafeInteger(match)||match<1)throw Error('Ván không hợp lệ');
+ const result=s?.phase==='done'&&(s.match||1)===match?s:await tx.get('result:'+match);
+ const i=result?.players.findIndex(p=>!p.bot&&p.token===b.roomToken&&p.profileKey===b.profileKey);if(i==null||i<0||result.phase!=='done'||!Number.isInteger(result.winner))throw Error('Chưa có trận hoàn thành hợp lệ');const versus=result.players.some((p,j)=>j!==i&&!p.bot);return ok({match,versus,won:result.winner===i,amount:versus?(result.winner===i?100:30):(result.winner===i?30:10)});}
+ const r=handle(s,b);if(b.op==='replay')await tx.put('result:'+(s.match||1),{phase:'done',winner:s.winner,players:s.players.map(({bot,token,profileKey})=>({bot,token,profileKey}))});if(b.op!=='state')await tx.put('room',r.s);return ok(r.out);
  });}catch(e){return bad(e)}}
 }
 export default {async fetch(req,env){const u=new URL(req.url);if(req.method==='POST'&&['/api/room','/api/shop','/api/account','/api/social'].includes(u.pathname)){try{const b=await req.json();const room=code=>env.ROOMS.get(env.ROOMS.idFromName(code));const auth=async()=>{const c=await credential(b.profileToken);return {...c,stub:room('profile:'+c.root)};};
@@ -120,6 +123,6 @@ export default {async fetch(req,env){const u=new URL(req.url);if(req.method==='P
   }
   if(!['register','login','rotate','passwordLogout'].includes(b.op))throw Error('Thao tác tài khoản không hợp lệ');const a=await auth();let nextHash;if(b.op==='rotate'){if(!hex(b.nextSecret)||b.nextSecret===a.root)throw Error('Mã mới không hợp lệ');nextHash=await hash(b.nextSecret);}return ok(await invoke(a.stub,{internal:'account',op:b.op,name:b.name,proof:a.proof,nextHash}));
  }
- if(u.pathname==='/api/shop'){const a=await auth();if(b.op==='claim'){if(!roomValid(b.code))throw Error('Mã phòng không hợp lệ');const result=await invoke(room(b.code),{internal:'claim',roomToken:b.roomToken,profileKey:a.root});return ok(await invoke(a.stub,{internal:'profile',proof:a.proof,op:'reward',room:b.code,amount:result.amount,won:result.won,versus:result.versus}));}if(!['get','buy','equip'].includes(b.op))throw Error('Thao tác không hợp lệ');return ok(await invoke(a.stub,{internal:'profile',proof:a.proof,op:b.op,id:b.id,kind:b.kind}));}
+ if(u.pathname==='/api/shop'){const a=await auth();if(b.op==='claim'){if(!roomValid(b.code))throw Error('Mã phòng không hợp lệ');const result=await invoke(room(b.code),{internal:'claim',roomToken:b.roomToken,profileKey:a.root,match:b.match});return ok(await invoke(a.stub,{internal:'profile',proof:a.proof,op:'reward',room:b.code,match:result.match,amount:result.amount,won:result.won,versus:result.versus}));}if(!['get','buy','equip'].includes(b.op))throw Error('Thao tác không hợp lệ');return ok(await invoke(a.stub,{internal:'profile',proof:a.proof,op:b.op,id:b.id,kind:b.kind}));}
  if(!roomValid(b.code))throw Error('Mã phòng không hợp lệ');delete b.internal;delete b.profileKey;delete b.cosmetics;if(['create','join','setCosmetics'].includes(b.op)&&b.profileToken!=null){const a=await auth();const p=await invoke(a.stub,{internal:'profile',proof:a.proof,op:'get'});b.profileKey=a.root;b.cosmetics=p.profile.equipped;}delete b.profileToken;return ok(await invoke(room(b.code),b));
  }catch(e){return bad(e)}}return env.ASSETS.fetch(req)}};
